@@ -1,3 +1,115 @@
+const API = "http://127.0.0.1:8000";
+const TOKEN = "";
+async function apiGet(path) {
+    const res = await fetch(API + path, {
+        headers: { "Authorization": "Bearer " + TOKEN }
+    });
+    return res.json();
+}
+
+async function apiPost(path, body) {
+    const res = await fetch(API + path, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + TOKEN
+        },
+        body: JSON.stringify(body)
+    });
+    return { ok: res.ok, data: await res.json() };
+}
+
+function renderMarketplace(items) {
+    const list = document.getElementById("marketplace-list");
+    list.innerHTML = "";
+
+    if (items.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-500">فعلاً غذایی برای تبادل نیست.</p>';
+        return;
+    }
+
+    items.forEach(item => {
+        const card = document.createElement("div");
+        card.className = "border border-purple-200/80 dark:border-purple-900/60 rounded-2xl p-4 bg-ivory-100/80 dark:bg-slate-950/50 flex flex-col justify-between gap-3";
+        card.innerHTML = `
+            <div>
+                <h4 class="font-bold text-purple-950 dark:text-purple-100 text-sm">${item.food_name}</h4>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">${item.food_day} - ${item.food_meal}</span>
+            </div>
+            <div class="p-2.5 bg-ivory-50 dark:bg-slate-900 rounded-xl flex justify-between items-center text-xs border border-purple-200/60 dark:border-purple-900/50">
+                <span class="text-slate-600 dark:text-slate-400">مبلغ غذا:</span>
+                <span class="font-extrabold text-sm text-purple-700 dark:text-purple-300">${item.food_price.toLocaleString("fa-IR")} تومان</span>
+            </div>
+            <button class="w-full py-2.5 bg-purple-700 hover:bg-purple-800 text-ivory-50 rounded-xl text-xs font-bold transition">
+                خرید و انتقال غذا به حساب من
+            </button>
+        `;
+
+        card.querySelector("button").addEventListener("click", () => {
+            buyListing(item.seller_id, item.food_id);
+        });
+
+        list.appendChild(card);
+    });
+}
+
+async function loadMarketplace() {
+    const items = await apiGet("/listing");
+    renderMarketplace(items);
+}
+
+async function loadMyReservations() {
+    const items = await apiGet("/my-reservations");
+    const section = document.getElementById("tab-dashboard");
+
+    if (items.length === 0) {
+        section.innerHTML = '<p class="text-xs text-slate-500">هنوز غذایی رزرو نکرده‌ای.</p>';
+        return;
+    }
+
+    section.innerHTML = "";
+    items.forEach(item => {
+        const card = document.createElement("div");
+        card.className = "bg-ivory-50 dark:bg-slate-900 rounded-2xl p-4 border border-purple-200/80 dark:border-purple-900/60 mb-3";
+        card.innerHTML = `
+            <h2 class="font-bold text-purple-950 dark:text-purple-100">${item.food_name}</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${item.food_day} - ${item.food_meal}</p>
+            <p class="font-bold text-purple-700 dark:text-purple-300 mt-2">${item.food_price.toLocaleString("fa-IR")} تومان</p>
+        `;
+        const btn = document.createElement("button");
+        btn.textContent = "غذا را نمی‌خواهم (قرار دادن در لیست تبادل)";
+        btn.className = "mt-2 w-full py-2 bg-purple-700 text-ivory-50 rounded-xl text-xs font-bold";
+        btn.addEventListener("click", () => listFood(item.food_id));
+        card.appendChild(btn);
+        section.appendChild(card);
+    });
+}
+
+async function buyListing(sellerId, foodId) {
+    const result = await apiPost("/buy", { seller_id: sellerId, food_id: foodId });
+
+    if (result.ok) {
+        showToast(result.data.message, "success");
+        loadMarketplace();
+        loadMyReservations();
+    } else {
+        showToast(result.data.detail, "error");
+    }
+}
+
+async function listFood(foodId) {
+    const result = await apiPost("/listing", { food_id: foodId });
+
+    if (result.ok) {
+        showToast(result.data.message, "success");
+        loadMarketplace();
+        loadMyReservations();
+    } else {
+        showToast(result.data.detail, "error");
+    }
+}
+
+
 let userState = {
     hasTodayFood: true,
     isListedForExchange: false,
@@ -205,4 +317,6 @@ function buyFromMarketplace(itemId, foodTitle, price) {
     showToast('خرید انجام شد! غذا به حساب شما منتقل شد و مبلغ به حساب فروشنده واریز گردید.', 'success');
     switchTab('dashboard');
 }
-```[cite: 2]
+
+loadMarketplace();
+loadMyReservations();

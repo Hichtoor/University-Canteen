@@ -3,6 +3,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 import bcrypt
 import jwt
+import os
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field
@@ -11,7 +12,7 @@ DB_PATH = "UTH.db"
 SECRET_KEY = "thisisarandomshitstring"
 ADMIN_REGISTER_CODE = "2354"
 ALGORITHM = "HS256"
-TOKEN_EXPIRE_MINUTES = 10
+TOKEN_EXPIRE_MINUTES = 60
 
 app = FastAPI()
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
@@ -27,6 +28,7 @@ app.add_middleware(
 
 
 def get_conn():
+    print("DB:", os.path.abspath(DB_PATH))
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -137,7 +139,7 @@ class BuyIn(BaseModel):
     seller_id: int
     food_id: int
 class BalanceIn(BaseModel):
-    amount: int = Field(gt=0, le=100000)
+    amount: int
 
 @app.get("/me")
 def me(user_id: int = Depends(get_current_user)):
@@ -229,14 +231,41 @@ def my_reservations(user_id: int = Depends(get_current_user)):
         FROM reserve r
         JOIN food_info f ON r.food_id = f.food_id
         WHERE r.user_id = ?
+        AND NOT EXISTS (
+            SELECT 1 FROM listing l
+            WHERE l.user_id = r.user_id AND l.food_id = r.food_id
+        )
         """,
         (user_id,),
     ).fetchall()
     conn.close()
     return [dict(r) for r in rows]
 
+@app.post("/reserve", status_code=201)
+def reserve(body: ReserveIn, user_id: int = Depends(get_current_user)):
+    conn = get_conn()
+    try:
+        food = conn.execute(
+            "SELECT food_id FROM food_info WHERE food_id = ?", (body.food_id,)
+        ).fetchone()
+        if food is None:
+            raise HTTPException(status_code=404, detail="چنین غذایی در منو نیست")
+
+        conn.execute(
+            "INSERT INTO reserve (user_id, food_id) VALUES (?, ?)",
+            (user_id, body.food_id),
+        )
+        conn.commit()
+    except sqlite3.IntegrityError:
+        raise HTTPException(status_code=409, detail="این غذا را قبلاً رزرو کرده‌اید")
+    finally:
+        conn.close()
+    return {"message": "رزرو انجام شد"}
+
 @app.post("/addbalance")
 def add_balance(body: BalanceIn, user_id: int = Depends(get_current_user)):
+    if body.amount < 0 or body.amount > 100000:
+        raise HTTPException(status_code=400, detail="مقدار باید بین 1 تا 100000 باشد")
     conn = get_conn()
     conn.execute(
         "UPDATE user_info SET balance = balance + ? WHERE user_id = ?",
@@ -256,12 +285,12 @@ def add_listing(body: ListingIn, user_id: int = Depends(get_current_user)):
         if owned is None:
             raise HTTPException(status_code=404, detail="این غذا جزو رزروهای شما نیست")
 
-        conn.execute(
-            "INSERT INTO listing (user_id, food_id) VALUES (?, ?)",
-            (user_id, body.food_id),
-        )
-        conn.commit()
-    except sqlite3.IntegrityError:
+        conn.execute("INSERT INTO listing (user_id, food_id) VALUES (?, ?)",(user_id, body.food_id))  
+        conn.commit()     
+        #conn.execute("DELETE FROM reserve WHERE user_id = ? AND food_id = ?", (user_id, body.food_id))
+        #conn.commit()
+
+    except sqlite3.IntegrityError as e:
         raise HTTPException(status_code=409, detail="این غذا قبلاً برای فروش گذاشته شده")
     finally:
         conn.close()
