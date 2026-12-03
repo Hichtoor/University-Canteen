@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>سامانه هوشمند تغذیه دانشگاه تربت حیدریه</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Vazirmatn Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- فایل استایل اختصاصی -->
+    <link rel="stylesheet" href="style.css">
+
+    <!-- تنظیمات Tailwind و هماهنگی اولیه تم سیستم -->
+    <script>
+        if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        }
+
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Vazirmatn', 'sans-serif'],
+                    },
+                    colors: {
+                        ivory: {
+                            50: '#FFFDF9',
+                            100: '#FAF7F2',
+                            200: '#F2ECE1',
+                            300: '#E5DDD0',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+</head>
+<body class="bg-ivory-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 overflow-x-hidden">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 left-4 right-4 sm:right-auto sm:max-w-sm z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Top Navigation Header -->
+    <header class="sticky top-0 z-40 bg-ivory-50/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-purple-200/70 dark:border-purple-900/50">
+        <div class="max-w-4xl mx-auto px-3 sm:px-6">
+            <div class="flex items-center justify-between h-14 sm:h-16 gap-2">
+                <!-- Logo & System Name -->
+                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-purple-700 to-purple-500 flex items-center justify-center text-ivory-50 shadow-md shadow-purple-500/25 shrink-0">
+                        <i class="fa-solid fa-utensils text-base sm:text-lg"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="font-bold text-xs sm:text-base leading-tight text-purple-950 dark:text-purple-100 truncate">سامانه تبادل غذای سلف دانشگاه</h1>
+                        <p class="text-[10px] sm:text-xs text-purple-700/75 dark:text-purple-300/75 truncate">دانشگاه تربت حیدریه</p>
+                    </div>
+                </div>
+
+                <!-- Right Side Tools: Dark Mode & User Profile -->
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <button id="theme-toggle" onclick="toggleDarkMode()" class="w-9 h-9 rounded-xl border border-purple-200 dark:border-purple-800/70 bg-ivory-50 dark:bg-slate-900 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/60 active:scale-95 transition flex items-center justify-center" title="تغییر پوسته">
+                        <i id="theme-icon" class="fa-solid fa-moon text-xs sm:text-sm"></i>
+                    </button>
+
+                    <div class="flex items-center gap-2 pr-2 border-r border-purple-200/80 dark:border-purple-800/60">
+                        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-purple-700 text-ivory-50 font-bold text-xs sm:text-sm flex items-center justify-center shadow-sm">P</div>
+                        <span class="text-xs sm:text-sm font-semibold text-purple-950 dark:text-purple-100">Piltover</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="bg-ivory-50 dark:bg-slate-900 border-b border-purple-200/70 dark:border-purple-900/50 sticky top-14 sm:top-16 z-30">
+        <div class="max-w-4xl mx-auto px-3 sm:px-6">
+            <div class="grid grid-cols-2">
+                <button onclick="switchTab('dashboard')" id="tab-btn-dashboard" class="tab-btn py-3 font-bold text-xs sm:text-sm border-b-2 border-purple-700 dark:border-purple-400 text-purple-800 dark:text-purple-300 flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-bowl-food"></i>
+                    <span>وضعیت غذای من</span>
+                </button>
+                <button onclick="switchTab('marketplace')" id="tab-btn-marketplace" class="tab-btn py-3 font-bold text-xs sm:text-sm border-b-2 border-transparent text-slate-500 hover:text-purple-700 dark:text-slate-400 dark:hover:text-purple-300 flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-repeat"></i>
+                    <span>تبادل غذا</span>
+                    <span id="market-badge" class="bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/60 text-[10px] font-bold px-1.5 py-0.5 rounded-full">۲</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
+
+        <!-- TAB 1: MY FOOD STATUS -->
+        <section id="tab-dashboard" class="tab-content space-y-4">
+            
+            <!-- Today's Food Card -->
+            <div class="bg-ivory-50 dark:bg-slate-900 rounded-2xl p-4 sm:p-6 border border-purple-200/80 dark:border-purple-900/60 shadow-sm shadow-purple-950/5">
+                <div class="flex items-start justify-between gap-3 mb-4">
+                    <div>
+                        <span class="text-xs text-purple-700/70 dark:text-purple-300/70">وعده ناهار امروز (چهارشنبه)</span>
+                        <h2 id="today-food-title" class="font-bold text-base sm:text-xl text-purple-950 dark:text-purple-100 mt-1">چلو جوجه کباب مخصوص + ماست</h2>
+                    </div>
+                    <span id="today-status-badge" class="px-3 py-1 bg-purple-100 text-purple-800 dark:bg-purple-950/80 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/60 rounded-xl text-xs font-bold shrink-0">
+                        رزرو فعال
+                    </span>
+                </div>
+
+                <div class="bg-ivory-100 dark:bg-slate-950/70 rounded-xl p-3.5 border border-purple-200/60 dark:border-purple-900/50 space-y-2 text-xs sm:text-sm">
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-600 dark:text-slate-400">ساعت تحویل در سلف:</span>
+                        <span class="font-semibold text-purple-950 dark:text-purple-100">۱۱:۳۰ تا ۱۴:۱۵</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-600 dark:text-slate-400">مبلغ پرداختی غذا:</span>
+                        <span id="today-food-price" class="font-bold text-purple-700 dark:text-purple-300">۲۵,۰۰۰ تومان</span>
+                    </div>
+                </div>
+
+                <!-- Action Area -->
+                <div id="today-action-area" class="mt-5 pt-4 border-t border-purple-200/60 dark:border-purple-900/50">
+                    <p class="text-xs text-slate-600 dark:text-slate-400 mb-3 leading-relaxed">
+                        در صورتی که امروز قصد مراجعه به سلف را ندارید، می‌توانید غذای خود را برای تبادل بگذارید تا پس از خرید دانشجوی دیگر، مبلغ آن به حساب کاربری شما بازگردد.
+                    </p>
+                    <button onclick="transferTodayFood()" class="w-full py-3 bg-purple-700 hover:bg-purple-800 active:scale-[0.99] text-ivory-50 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 shadow-md shadow-purple-700/20">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                        غذا را نمی‌خواهم (قرار دادن در لیست تبادل)
+                    </button>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- TAB 2: EXCHANGE LIST -->
+        <section id="tab-marketplace" class="tab-content hidden space-y-4">
+            <div class="bg-ivory-50 dark:bg-slate-900 rounded-2xl border border-purple-200/80 dark:border-purple-900/60 shadow-sm shadow-purple-950/5 p-4 sm:p-5">
+                <div class="mb-4">
+                    <h2 class="font-bold text-purple-950 dark:text-purple-100 text-sm sm:text-base">غذاهای آماده تبادل (امروز)</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">با خرید هر غذا، سهمیه به نام شما منتقل شده و مبلغ آن به حساب فروشنده واریز می‌شود.</p>
+                </div>
+
+                <!-- Cards Grid -->
+                <div id="marketplace-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                    <!-- Item 1 -->
+                    <div id="market-item-1" class="border border-purple-200/80 dark:border-purple-900/60 rounded-2xl p-4 bg-ivory-100/80 dark:bg-slate-950/50 flex flex-col justify-between gap-3">
+                        <div class="flex justify-between items-start gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-utensils"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-purple-950 dark:text-purple-100 text-sm">چلو جوجه کباب مخصوص</h4>
+                                    <span class="text-[11px] text-slate-500 dark:text-slate-400">فروشنده: دانشجوی کد ****۴۰۱</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-2.5 bg-ivory-50 dark:bg-slate-900 rounded-xl flex justify-between items-center text-xs border border-purple-200/60 dark:border-purple-900/50">
+                            <span class="text-slate-600 dark:text-slate-400">مبلغ غذا:</span>
+                            <span class="font-extrabold text-sm text-purple-700 dark:text-purple-300">۲۵,۰۰۰ تومان</span>
+                        </div>
+
+                        <button onclick="buyFromMarketplace('market-item-1', 'چلو جوجه کباب مخصوص + ماست', 25000)" class="w-full py-2.5 bg-purple-700 hover:bg-purple-800 active:scale-95 text-ivory-50 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm shadow-purple-700/20">
+                            <i class="fa-solid fa-check"></i>
+                            خرید و انتقال غذا به حساب من
+                        </button>
+                    </div>
+
+                    <!-- Item 2 -->
+                    <div id="market-item-2" class="border border-purple-200/80 dark:border-purple-900/60 rounded-2xl p-4 bg-ivory-100/80 dark:bg-slate-950/50 flex flex-col justify-between gap-3">
+                        <div class="flex justify-between items-start gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-utensils"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-purple-950 dark:text-purple-100 text-sm">چلو جوجه کباب مخصوص</h4>
+                                    <span class="text-[11px] text-slate-500 dark:text-slate-400">فروشنده: دانشجوی کد ****۴۰۲</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-2.5 bg-ivory-50 dark:bg-slate-900 rounded-xl flex justify-between items-center text-xs border border-purple-200/60 dark:border-purple-900/50">
+                            <span class="text-slate-600 dark:text-slate-400">مبلغ غذا:</span>
+                            <span class="font-extrabold text-sm text-purple-700 dark:text-purple-300">۲۵,۰۰۰ تومان</span>
+                        </div>
+
+                        <button onclick="buyFromMarketplace('market-item-2', 'چلو جوجه کباب مخصوص + ماست', 25000)" class="w-full py-2.5 bg-purple-700 hover:bg-purple-800 active:scale-95 text-ivory-50 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm shadow-purple-700/20">
+                            <i class="fa-solid fa-check"></i>
+                            خرید و انتقال غذا به حساب من
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- فایل جاوااسکریپت اختصاصی -->
+    <script src="script.js"></script>
+</body>
+</html>
