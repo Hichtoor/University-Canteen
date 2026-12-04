@@ -1,12 +1,14 @@
 import secrets
 import sqlite3
+from pydantic import Field, BaseModel
+from database import get_conn, init_db
 from datetime import datetime, timedelta, timezone
 import bcrypt
 import jwt
-import os
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
-from pydantic import BaseModel, Field
+from schemas import RegisterIn, AdminRegisterIn, FoodIn, ReserveIn, ListingIn, BuyIn, BalanceIn
+from fastapi.middleware.cors import CORSMiddleware
 
 DB_PATH = "UTH.db"
 SECRET_KEY = "thisisarandomshitstring"
@@ -17,58 +19,12 @@ TOKEN_EXPIRE_MINUTES = 5
 app = FastAPI()
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 
-from fastapi.middleware.cors import CORSMiddleware
-
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://127.0.0.1:5500", "http://localhost:5500"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-def get_conn():
-    print("DB:", os.path.abspath(DB_PATH))
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
-def init_db():
-    conn = get_conn()
-    conn.executescript("""
-        CREATE TABLE IF NOT EXISTS user_info (
-            user_id   INTEGER PRIMARY KEY,
-            user_name TEXT NOT NULL,
-            pass_hash TEXT NOT NULL,
-            balance   INTEGER NOT NULL DEFAULT 0,
-            is_admin  INTEGER NOT NULL DEFAULT 0
-        );
-
-        CREATE TABLE IF NOT EXISTS food_info (
-            food_id    INTEGER PRIMARY KEY AUTOINCREMENT,
-            food_name  TEXT NOT NULL,
-            food_day   TEXT NOT NULL,
-            food_meal  TEXT NOT NULL,
-            food_price INTEGER NOT NULL
-        );
-
-        CREATE TABLE IF NOT EXISTS reserve (
-            user_id INTEGER NOT NULL,
-            food_id INTEGER NOT NULL,
-            PRIMARY KEY (user_id, food_id),
-            FOREIGN KEY (user_id) REFERENCES user_info(user_id),
-            FOREIGN KEY (food_id) REFERENCES food_info(food_id)
-        );
-
-        CREATE TABLE IF NOT EXISTS listing (
-            user_id INTEGER NOT NULL,
-            food_id INTEGER NOT NULL,
-            PRIMARY KEY (user_id, food_id),
-            FOREIGN KEY (user_id, food_id) REFERENCES reserve(user_id, food_id)
-        );
-
-    """)
-    conn.close()
 
 init_db()
 
@@ -139,7 +95,7 @@ class BuyIn(BaseModel):
     seller_id: int
     food_id: int
 class BalanceIn(BaseModel):
-    amount: int
+    amount: int = Field(gt=0, le=100000)
 
 @app.get("/me")
 def me(user_id: int = Depends(get_current_user)):
@@ -264,8 +220,6 @@ def reserve(body: ReserveIn, user_id: int = Depends(get_current_user)):
 
 @app.post("/addbalance")
 def add_balance(body: BalanceIn, user_id: int = Depends(get_current_user)):
-    if body.amount < 0 or body.amount > 100000:
-        raise HTTPException(status_code=400, detail="مقدار باید بین 1 تا 100000 باشد")
     conn = get_conn()
     conn.execute(
         "UPDATE user_info SET balance = balance + ? WHERE user_id = ?",
@@ -287,8 +241,6 @@ def add_listing(body: ListingIn, user_id: int = Depends(get_current_user)):
 
         conn.execute("INSERT INTO listing (user_id, food_id) VALUES (?, ?)",(user_id, body.food_id))  
         conn.commit()     
-        #conn.execute("DELETE FROM reserve WHERE user_id = ? AND food_id = ?", (user_id, body.food_id))
-        #conn.commit()
 
     except sqlite3.IntegrityError as e:
         raise HTTPException(status_code=409, detail="این غذا قبلاً برای فروش گذاشته شده")
