@@ -12,7 +12,7 @@ DB_PATH = "UTH.db"
 SECRET_KEY = "thisisarandomshitstring"
 ADMIN_REGISTER_CODE = "2354"
 ALGORITHM = "HS256"
-TOKEN_EXPIRE_MINUTES = 60
+TOKEN_EXPIRE_MINUTES = 5
 
 app = FastAPI()
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
@@ -349,6 +349,10 @@ def buy(body: BuyIn, buyer_id: int = Depends(get_current_user)):
                 JOIN food_info f ON r.food_id = f.food_id
                 JOIN food_info t ON t.food_id = ?
                 WHERE r.user_id = ? AND f.food_day = t.food_day AND f.food_meal = t.food_meal
+                AND NOT EXISTS (
+                SELECT 1 FROM listing l
+                WHERE l.user_id = r.user_id AND l.food_id = r.food_id
+                )
                 """,
                 (body.food_id, buyer_id),
             ).fetchone()

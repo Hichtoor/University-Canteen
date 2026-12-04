@@ -1,12 +1,18 @@
 const API = "http://127.0.0.1:8000";
-const TOKEN = "";
+let TOKEN = localStorage.getItem("token") || "";
 async function apiGet(path) {
     const res = await fetch(API + path, {
         headers: { "Authorization": "Bearer " + TOKEN }
     });
+    if (res.status === 401) {
+        localStorage.removeItem("token");
+        TOKEN = "";
+        showApp(false);
+        return [];
+    }
+    if (!res.ok) return [];
     return res.json();
 }
-
 async function apiPost(path, body) {
     const res = await fetch(API + path, {
         method: "POST",
@@ -19,8 +25,47 @@ async function apiPost(path, body) {
     return { ok: res.ok, data: await res.json() };
 }
 
+async function login(userId, password) {
+    const res = await fetch(API + "/login", {
+        method: "POST",
+        body: new URLSearchParams({ username: userId, password: password })
+    });
+    const data = await res.json();
+
+    if (res.ok) {
+        showApp(true);
+        TOKEN = data.access_token;
+        localStorage.setItem("token", TOKEN);
+        showToast("وارد شدی", "success");
+        loadMarketplace();
+        loadMyReservations();
+        loadBalance();
+    } else {
+        showToast(data.detail, "error");
+    }
+}
+
+function submitLogin() {
+    const userId = document.getElementById("login-id").value;
+    const password = document.getElementById("login-pass").value;
+    login(userId, password);
+}
+
+function showApp(loggedIn) {
+    document.getElementById("login-section").classList.toggle("hidden", loggedIn);
+    document.getElementById("app-nav").classList.toggle("hidden", !loggedIn);
+    document.getElementById("app-main").classList.toggle("hidden", !loggedIn);
+}
+
+function logout() {
+    localStorage.removeItem("token");
+    TOKEN = "";
+    showApp(false);
+}
+
 function renderMarketplace(items) {
     const list = document.getElementById("marketplace-list");
+    document.getElementById("market-badge").innerText = items.length.toLocaleString("fa-IR");
     list.innerHTML = "";
 
     if (items.length === 0) {
@@ -58,6 +103,13 @@ async function loadMarketplace() {
     renderMarketplace(items);
 }
 
+async function loadBalance() {
+    const me = await apiGet("/me");
+    if (me.balance !== undefined) {
+        document.getElementById("balance").innerText = me.balance.toLocaleString("fa-IR");
+    }
+}
+
 async function loadMyReservations() {
     const items = await apiGet("/my-reservations");
     const section = document.getElementById("tab-dashboard");
@@ -86,12 +138,16 @@ async function loadMyReservations() {
 }
 
 async function buyListing(sellerId, foodId) {
+    if (!confirm("مطمئنی می‌خوای این غذا رو بخری؟")) {
+    return;
+    }
     const result = await apiPost("/buy", { seller_id: sellerId, food_id: foodId });
 
     if (result.ok) {
         showToast(result.data.message, "success");
         loadMarketplace();
         loadMyReservations();
+        loadBalance();
     } else {
         showToast(result.data.detail, "error");
     }
@@ -318,5 +374,11 @@ function buyFromMarketplace(itemId, foodTitle, price) {
     switchTab('dashboard');
 }
 
-loadMarketplace();
-loadMyReservations();
+if (TOKEN) {
+    showApp(true);
+    loadMarketplace();
+    loadMyReservations();
+    loadBalance();
+} else {
+    showApp(false);
+}
