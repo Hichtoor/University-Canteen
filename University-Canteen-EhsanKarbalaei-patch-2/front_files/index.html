@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سامانه تبادل غذای سلف دانشگاه تربت حیدریه</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+
+    <script>
+        if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        }
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: { fontFamily: { sans: ['Vazirmatn', 'sans-serif'] } } }
+        };
+    </script>
+</head>
+<body class="overflow-x-hidden">
+
+    <!-- پیام‌های بالای صفحه -->
+    <div id="toast-container" class="fixed top-4 left-4 right-4 sm:right-auto sm:max-w-sm z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ======================= صفحه‌ی ورود ======================= -->
+    <section id="login-section" class="min-h-screen flex flex-col md:flex-row">
+
+        <!-- کارت فرم -->
+        <div class="order-2 md:order-1 flex-1 flex items-start md:items-center justify-center px-6 pb-10 -mt-11 md:mt-0 md:p-16 relative z-10">
+            <div class="card w-full max-w-md md:max-w-[460px] p-6 md:p-9 flex flex-col gap-4">
+                <h2 class="text-xl md:text-[22px] font-semibold">ورود به حساب کاربری</h2>
+                <p class="muted text-[13px]">برای استفاده از سامانه، وارد حساب خود شوید.</p>
+
+                <div>
+                    <label for="login-id" class="block text-[13px] font-medium mb-2">شماره دانشجویی</label>
+                    <input id="login-id" class="field" inputmode="numeric" autocomplete="username" placeholder="۴۰۳۱۲۳۴۵۶۷">
+                </div>
+                <div>
+                    <label for="login-pass" class="block text-[13px] font-medium mb-2">رمز عبور</label>
+                    <input id="login-pass" class="field" type="password" autocomplete="current-password" placeholder="••••••••"
+                           onkeydown="if (event.key === 'Enter') submitLogin()">
+                </div>
+
+                <button onclick="submitLogin()" class="btn btn-pri w-full">ورود</button>
+            </div>
+        </div>
+
+        <!-- بخش بنفش بالای صفحه (موبایل) / سمت چپ (دسکتاپ) -->
+        <div class="order-1 md:order-2 hero relative overflow-hidden rounded-b-[40px] md:rounded-none md:w-1/2 md:min-h-screen flex flex-col items-center justify-center text-center gap-3 px-6 pt-24 pb-28 md:py-0">
+            <span class="absolute -left-16 -top-20 w-60 h-60 md:w-[520px] md:h-[520px] md:-left-40 md:-top-36 rounded-full bg-white/10"></span>
+            <span class="absolute -right-10 bottom-4 w-44 h-44 md:w-[360px] md:h-[360px] md:-right-10 md:-bottom-20 rounded-full bg-white/5"></span>
+
+            <div class="relative w-[76px] h-[76px] md:w-24 md:h-24 rounded-3xl md:rounded-[30px] bg-white/15 border border-white/30 flex items-center justify-center text-3xl md:text-4xl">
+                <i class="fa-solid fa-utensils"></i>
+            </div>
+            <h1 class="relative text-[22px] md:text-4xl font-bold leading-snug">سامانه تبادل غذای سلف دانشگاه</h1>
+            <p class="relative text-sm md:text-base opacity-85">دانشگاه تربت حیدریه</p>
+        </div>
+    </section>
+
+    <!-- ======================= نوار بالا ======================= -->
+    <header id="app-nav" class="hidden nav sticky top-0 z-30">
+        <div class="max-w-[1200px] mx-auto px-5 md:px-8 h-[68px] md:h-[72px] flex items-center justify-between">
+
+            <!-- برند و تب‌ها (دسکتاپ) -->
+            <div class="flex items-center gap-8">
+                <div class="flex items-center gap-3">
+                    <div class="logo-box w-10 h-10 md:w-11 md:h-11"><i class="fa-solid fa-utensils"></i></div>
+                    <div class="leading-tight">
+                        <div class="font-bold text-[15px] md:text-base">سامانه تبادل غذا</div>
+                        <div class="muted text-[11px]">دانشگاه تربت حیدریه</div>
+                    </div>
+                </div>
+
+                <nav class="hidden md:flex items-center gap-1.5">
+                    <button class="tab-btn active px-4 py-2.5 text-sm" data-tab="dashboard" onclick="switchTab('dashboard')">
+                        <i class="fa-solid fa-utensils"></i><span>وضعیت غذای من</span>
+                    </button>
+                    <button class="tab-btn px-4 py-2.5 text-sm" data-tab="marketplace" onclick="switchTab('marketplace')">
+                        <i class="fa-solid fa-repeat"></i><span>تبادل غذا</span><span class="market-badge badge-n">۰</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- موجودی، پوسته و خروج -->
+            <div class="flex items-center gap-2 md:gap-3">
+                <div class="chip hidden md:flex">
+                    <i class="fa-solid fa-wallet text-pri"></i>
+                    <span class="muted text-xs">موجودی:</span>
+                    <span class="font-bold text-pri text-sm"><span class="balance-amount">۰</span> تومان</span>
+                </div>
+                <button id="theme-toggle" onclick="toggleDarkMode()" class="icon-btn" title="تغییر پوسته">
+                    <i id="theme-icon" class="fa-solid fa-moon text-sm"></i>
+                </button>
+                <button onclick="logout()" class="icon-btn md:w-auto md:px-3.5 md:gap-2 text-sm" title="خروج">
+                    <i class="fa-solid fa-right-from-bracket text-sm"></i><span class="hidden md:inline font-medium">خروج</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ======================= محتوای اصلی ======================= -->
+    <main id="app-main" class="hidden max-w-[1200px] mx-auto px-5 md:px-8 pt-2 md:pt-9 pb-32 md:pb-12">
+
+        <!-- تب ۱: وضعیت غذای من -->
+        <section id="tab-dashboard" class="tab-content">
+            <div class="hidden md:block mb-6">
+                <h1 class="text-[26px] font-bold">وضعیت غذای من</h1>
+                <p class="muted text-sm mt-1">غذاهای رزروشده‌ی شما و مدیریت آن‌ها</p>
+            </div>
+
+            <div class="grid gap-4 md:gap-6 md:grid-cols-[1fr_380px] md:items-start">
+
+                <!-- موجودی -->
+                <div class="hero relative overflow-hidden rounded-3xl p-5 md:p-6 flex items-center gap-3.5 md:flex-col md:items-start md:gap-1.5 md:col-start-2 md:row-start-1">
+                    <span class="absolute -left-10 -top-16 w-44 h-44 rounded-full bg-white/10"></span>
+                    <div class="relative w-12 h-12 md:w-[52px] md:h-[52px] rounded-2xl bg-white/15 flex items-center justify-center text-xl md:mb-2">
+                        <i class="fa-solid fa-wallet"></i>
+                    </div>
+                    <div class="relative">
+                        <div class="text-xs md:text-[13px] opacity-80">موجودی شما</div>
+                        <div class="text-[22px] md:text-3xl font-bold"><span class="balance-amount">۰</span> تومان</div>
+                    </div>
+                </div>
+
+                <!-- لیست رزروها (توسط script.js پر می‌شود) -->
+                <div id="my-reservations" class="space-y-4 md:space-y-5 md:col-start-1 md:row-start-1 md:row-span-2"></div>
+
+                <!-- راهنما (فقط دسکتاپ) -->
+                <div class="card p-6 hidden md:block md:col-start-2 md:row-start-2">
+                    <h3 class="font-semibold text-base mb-4">تبادل غذا چطور کار می‌کند؟</h3>
+                    <ol class="space-y-4 text-[13.5px]">
+                        <li class="flex items-center gap-3">
+                            <span class="w-[30px] h-[30px] rounded-full bg-[var(--p100)] text-pri font-bold text-[13px] flex items-center justify-center shrink-0">۱</span>
+                            <span class="muted">غذای رزروشده‌ات را در لیست تبادل می‌گذاری.</span>
+                        </li>
+                        <li class="flex items-center gap-3">
+                            <span class="w-[30px] h-[30px] rounded-full bg-[var(--p100)] text-pri font-bold text-[13px] flex items-center justify-center shrink-0">۲</span>
+                            <span class="muted">دانشجوی دیگری آن را می‌خرد.</span>
+                        </li>
+                        <li class="flex items-center gap-3">
+                            <span class="w-[30px] h-[30px] rounded-full bg-[var(--p100)] text-pri font-bold text-[13px] flex items-center justify-center shrink-0">۳</span>
+                            <span class="muted">مبلغ غذا به حساب کاربری تو بازمی‌گردد.</span>
+                        </li>
+                    </ol>
+                </div>
+            </div>
+        </section>
+
+        <!-- تب ۲: تبادل غذا -->
+        <section id="tab-marketplace" class="tab-content hidden">
+
+            <!-- موجودی (فقط موبایل؛ در دسکتاپ توی نوار بالاست) -->
+            <div class="hero relative overflow-hidden rounded-3xl p-5 flex items-center gap-3.5 mb-5 md:hidden">
+                <span class="absolute -left-10 -top-16 w-44 h-44 rounded-full bg-white/10"></span>
+                <div class="relative w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-wallet"></i>
+                </div>
+                <div class="relative">
+                    <div class="text-xs opacity-80">موجودی شما</div>
+                    <div class="text-[22px] font-bold"><span class="balance-amount">۰</span> تومان</div>
+                </div>
+            </div>
+
+            <div class="mb-4 md:mb-6">
+                <h1 class="text-base md:text-[26px] font-semibold md:font-bold">غذاهای آماده تبادل (امروز)</h1>
+                <p class="muted text-xs md:text-sm mt-1">با خرید هر غذا، سهمیه به نام شما منتقل شده و مبلغ آن به حساب فروشنده واریز می‌شود.</p>
+            </div>
+
+            <!-- کارت‌ها توسط script.js ساخته می‌شوند -->
+            <div id="marketplace-list" class="grid gap-4 md:gap-5 md:grid-cols-2 lg:grid-cols-3 items-start"></div>
+        </section>
+    </main>
+
+    <!-- ======================= تب‌های پایین (موبایل) ======================= -->
+    <nav id="app-tabbar" class="hidden md:hidden tabbar fixed bottom-0 inset-x-0 z-30 flex gap-2 px-4 pt-2.5 pb-6">
+        <button class="tab-btn active flex-1 flex-col justify-center gap-1 py-2 text-xs" data-tab="dashboard" onclick="switchTab('dashboard')">
+            <i class="fa-solid fa-utensils text-lg"></i><span>وضعیت غذای من</span>
+        </button>
+        <button class="tab-btn flex-1 flex-col justify-center gap-1 py-2 text-xs" data-tab="marketplace" onclick="switchTab('marketplace')">
+            <i class="fa-solid fa-repeat text-lg"></i>
+            <span class="flex items-center gap-1.5">تبادل غذا<span class="market-badge badge-n">۰</span></span>
+        </button>
+    </nav>
+
+    <script src="script.js"></script>
+</body>
+</html>

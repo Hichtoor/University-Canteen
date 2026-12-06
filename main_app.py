@@ -1,5 +1,6 @@
 import secrets
 import sqlite3
+from zoneinfo import ZoneInfo
 from pydantic import Field, BaseModel
 from database import get_conn, init_db
 from datetime import datetime, timedelta, timezone
@@ -11,10 +12,12 @@ from schemas import RegisterIn, AdminRegisterIn, FoodIn, ReserveIn, ListingIn, B
 from fastapi.middleware.cors import CORSMiddleware
 
 DB_PATH = "UTH.db"
+TZ = ZoneInfo("Asia/Tehran")
 SECRET_KEY = "thisisarandomshitstring"
 ADMIN_REGISTER_CODE = "2354"
 ALGORITHM = "HS256"
 TOKEN_EXPIRE_MINUTES = 5
+WEEKDAYS = ["دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه", "یکشنبه"]
 
 app = FastAPI()
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
@@ -71,7 +74,16 @@ def create_user(user_id: int, user_name: str, password: str, is_admin: int):
         raise HTTPException(status_code=409, detail="این شماره دانشجویی قبلاً ثبت شده")
     finally:
         conn.close()
-
+def after_cutoff():
+    now = datetime.now(ZoneInfo("Asia/Tehran"))
+    if now.hour >= 15:
+        return True
+    return False
+def tomorrow_day():
+    t = datetime.now(TZ) + timedelta(days=1)
+    return WEEKDAYS[t.weekday()]
+def can_list(food_day):
+    return after_cutoff() and norm(food_day) == norm(tomorrow_day())
 
 @app.get("/me")
 def me(user_id: int = Depends(get_current_user)):
@@ -171,7 +183,12 @@ def my_reservations(user_id: int = Depends(get_current_user)):
         (user_id,),
     ).fetchall()
     conn.close()
-    return [dict(r) for r in rows]
+    result = []
+    for r in rows:
+        item = dict(r)
+        item["can_list"] = can_list(item["food_day"])
+        result.append(item)
+    return result
 
 @app.post("/reserve", status_code=201)
 def reserve(body: ReserveIn, user_id: int = Depends(get_current_user)):
@@ -214,9 +231,17 @@ def add_listing(body: ListingIn, user_id: int = Depends(get_current_user)):
             (user_id, body.food_id),).fetchone()
         if owned is None:
             raise HTTPException(status_code=404, detail="این غذا جزو رزروهای شما نیست")
-
+        food = conn.execute(
+            "SELECT food_day FROM food_info WHERE food_id = ?", (body.food_id,)
+        ).fetchone()
+        if food["food_day"] != tomorrow_day():
+            raise HTTPException(status_code=400, detail="فقط غذای فردا را می‌توان برای فروش گذاشت")
+        if not after_cutoff():
+            raise HTTPException(status_code=400, detail="گذاشتن غذا برای فروش فقط بعد از ساعت ۱۵ ممکن است")
+        
         conn.execute("INSERT INTO listing (user_id, food_id) VALUES (?, ?)",(user_id, body.food_id))  
-        conn.commit()     
+        conn.commit()
+
 
     except sqlite3.IntegrityError as e:
         raise HTTPException(status_code=409, detail="این غذا قبلاً برای فروش گذاشته شده")
